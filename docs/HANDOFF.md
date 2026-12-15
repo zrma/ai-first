@@ -2,9 +2,8 @@
 
 ## 현재 단계
 
-현재 stable은 `v1.10.3`이다. verification 스킬의 framework 갱신 검증 절차를
-보강했다. GPT-6.2 Sol 지침을 포함하며, 소비 저장소는 검증한 signed source tag를
-고정한다.
+현재 stable은 `v1.10.4`이다. GPT-6.3 Astra 이관 지침을 반영했다.
+소비 저장소는 검증한 signed source tag를 고정한다.
 로컬 시작·선형 통합·종료 흐름의 실행 계약은 `docs/VCS_CLOSEOUT.md`가 소유한다.
 이전 source/tag/release와 도입 이전 이력은 보존했다.
 
@@ -22,7 +21,7 @@ standalone은 생성물 무결성만 검사하고 로컬 절차를 CI나 서버 
 
 `verification`은 선택형 보조 기능, `work-coordination`은 실험적 opt-in이다.
 기존 profile 선택·overlay·native lifecycle은 유지했다. OpenAI provider profile은
-GPT-6.2 Sol의 Responses 동작과 서비스 조건을 반영한다. 자동 삭제·push,
+GPT-6.3 Astra의 추론 설정과 API별 서비스 등급 제약을 반영한다. 자동 삭제·push,
 임의 명령의 강제 차단, 외부 clone 전수 발견과 장기 행동 개선은 보증하지 않는다.
 
 ## 시작 순서
