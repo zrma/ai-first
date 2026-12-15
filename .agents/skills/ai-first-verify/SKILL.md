@@ -20,6 +20,10 @@ repository의 native runner와 acceptance 자료는 제품별 판단 근거를 �
 5. native spec의 acceptance와 coverage를 대조하고, runner 밖의 사용자 시나리오는 기존
    browser/live/artifact 검사로 보완한다. 미검증과 기능 미충족을 구분해 보고한다.
 
+조건에 따라 결과가 달라지는 변경은 같은 사례에서 해당 조건만 바꿔 비교한다.
+각 조건에서 기대하는 결과를 먼저 정하고, 문제가 발생한 경우와 기존 동작을 유지해야
+하는 경우를 함께 확인한다. 한쪽만 확인했다면 확인한 조건과 남은 조건을 구분한다.
+
 ## Framework update 검증
 
 framework pin이나 generated output을 갱신하는 작업에는 pin이 가리키는 source의
