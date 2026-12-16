@@ -34,6 +34,10 @@ runner가 빠른 모드라면 그 모드의 coverage를 그대로 보고하고, 
 출고가 범위에 있으면 framework release source와 소비 저장소의 실제 원격 head를 각각
 기록하고, CI 결과는 각 검증 대상 revision과 대조한다.
 
+VCS 마감 프로필이 있으면 native 검사와 세션 종료 결과를 따로 확인한다. 여러 저장소를
+처리할 때는 각 저장소의 세션과 완료 후보를 짝지어 확인하고, 실패한 작업은 원래 세션으로
+재개한다. 잔여물 진단 방법과 보존 판정은 설치된 VCS 프로필을 따른다.
+
 ## Binding
 
 `.ai-first/verification.toml`은 아래와 같은 작은 adapter다. `argv`는 shell 문자열이

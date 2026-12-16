@@ -251,6 +251,115 @@ class JujutsuCloseoutTests(RepositoryTest):
         self.run_command("jj", "bookmark", "set", "main", "-r", candidate)
         self.run_command("jj", "new", "main")
 
+    def test_audit_groups_residue_without_changing_session_or_checkout(self):
+        self.session("start")
+        path = self.base / "session.json"
+        copy = self.base / "copy"
+        self.session("own", "--path", str(copy))
+        copy.mkdir()
+        self.session("integrate", "--revision", "main")
+        self.run_command("jj", "bookmark", "create", "feature/left", "-r", "main")
+        self.run_command("jj", "new", "main", "-m", "test: unused")
+        unused = self.value("@", "commit_id")
+        self.run_command("jj", "new", "main")
+        original = path.read_bytes()
+        pending = json.loads(self.session("audit", ok=False).stdout)["pending"]
+        self.assertEqual(pending["unreferenced heads"], [unused])
+        self.assertEqual(pending["owned path still exists"], [str(copy)])
+        self.assertEqual(pending["unclassified bookmarks"], ["feature/left"])
+        failure = self.session("finish", ok=False).stderr
+        self.assertIn("unclassified bookmarks", failure)
+        self.assertNotIn(str(copy), failure)
+        self.assertEqual(original, path.read_bytes())
+        self.assertTrue(copy.exists())
+
+    def test_temporary_bookmark_after_publication_requires_resolution(self):
+        self.session("start")
+        candidate = self.candidate()
+        self.session("integrate", "--revision", candidate)
+        self.run_command("jj", "bookmark", "create", "feature/left", "-r", candidate)
+        self.publish_local(candidate)
+        self.session("finish", ok=False)
+        self.session("finish", "--keep-bookmark", "feature/typo", ok=False)
+        self.session("finish", "--keep-bookmark", "feature/left")
+
+    def test_audit_separates_preexisting_work_and_local_result(self):
+        previous = self.candidate()
+        self.run_command("jj", "new", "main")
+        self.assertIn("Pre-existing", self.session("start").stderr)
+        (self.root / "second").write_text("local change")
+        candidate = self.value("@", "commit_id")
+        self.session("integrate", "--revision", candidate)
+        self.run_command("jj", "bookmark", "create", "feature/local", "-r", candidate)
+        self.run_command("jj", "new")
+        report = json.loads(self.session("audit").stdout)
+        self.assertEqual(report["retained_bookmarks"], ["feature/local"])
+        self.assertEqual(report["inherited_heads"], [previous])
+        self.session("finish")
+
+    def test_session_rejects_reclassification_by_editing_saved_state(self):
+        self.session("start")
+        self.session("integrate", "--revision", "main")
+        path = self.base / "session.json"
+        state = json.loads(path.read_text())
+        state["inherited"] = True
+        path.write_text(json.dumps(state))
+        self.assertIn("changed outside", self.session("finish", ok=False).stderr)
+
+    def test_owned_container_detects_build_cache_after_clone_retirement(self):
+        self.session("start")
+        copies = self.base / "copies"
+        self.session("own", "--path", str(copies))
+        self.session("own", "--path", str(copies / "duplicate"), ok=False)
+        cache = copies / "build"
+        cache.mkdir(parents=True)
+        self.session("integrate", "--revision", "main")
+        self.assertIn("still exists", self.session("finish", ok=False).stderr)
+        shutil.rmtree(copies)
+        self.session("finish")
+
+    def test_legacy_session_warns_and_upgrades_on_resume(self):
+        self.session("start")
+        path = self.base / "session.json"
+        state = json.loads(path.read_text())
+        del state["checksum"], state["integrity_required"]
+        path.write_text(json.dumps(state))
+        self.assertIn("Legacy session", self.session("resume").stderr)
+        self.assertIn("checksum", json.loads(path.read_text()))
+        self.session("integrate", "--revision", "main")
+        self.session("finish")
+
+    def test_audit_reports_jj_and_git_registrations_independently(self):
+        self.session("start")
+        copy = self.base / "copy"
+        git_copy = self.base / "git"
+        self.run_command("jj", "workspace", "add", "--name", "task", "-r", "main", str(copy))
+        self.run_command("git", "worktree", "add", "--detach", str(git_copy), "main")
+        pending = json.loads(self.session("audit", ok=False).stdout)["pending"]
+        self.assertEqual(pending["secondary workspaces"], ["task"])
+        self.assertIn(str(git_copy.resolve()), pending["Git worktrees"])
+
+    def test_batch_rechecks_finished_sessions_without_reopening_them(self):
+        path = self.base / "session.json"
+        cache = self.base / "cache"
+        self.session("start")
+        self.session("own", "--path", str(cache))
+        command = ("python3", str(CHECK), "audit-batch", str(path))
+        unfinished = self.run_command(*command, ok=False)
+        self.assertIn("unfinished", unfinished.stdout)
+        self.session("integrate", "--revision", "main")
+        self.session("finish")
+        original = path.read_bytes()
+        self.assertTrue(json.loads(self.run_command(*command).stdout)[0]["ok"])
+        cache.mkdir()
+        failed = self.run_command(*command, str(self.base / "missing"), ok=False)
+        self.assertNotEqual(failed.returncode, 0)
+        reports = json.loads(failed.stdout)
+        self.assertEqual(reports[0]["pending"]["owned path still exists"], [str(cache)])
+        self.assertFalse(reports[1]["ok"])
+        self.assertEqual(path.read_bytes(), original)
+        self.session("resume", ok=False)
+
     def test_session_start_is_private_and_cannot_be_overwritten(self):
         self.session("start")
         path = self.base / "session.json"

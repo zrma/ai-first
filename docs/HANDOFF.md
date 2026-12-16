@@ -13,7 +13,8 @@
 한계를 owning artifact로 이관했다. 완료 packet과 active pointer는 제거했다.
 release source tag와 이후 완료 문서 main은 구별한다.
 
-선택형 `vcs-closeout`은 start/resume/own/integrate/finish를 제공한다. 시작 기록은
+개발본의 선택형 `vcs-closeout`은 start/resume/own/integrate/audit/finish를 제공한다.
+잔여물 진단과 새 북마크 검사는 다음 릴리스와 소비자 갱신 후 적용된다. 시작 기록은
 저장소 밖 private 파일이며 native start/finalize에 같은 세션을 전달한다. 종료 시
 기존 WIP·workspace·bookmark·tag 보존과 소유 사본의 등록·경로 회수를 대조한다.
 standalone은 생성물 무결성만 검사하고 로컬 절차를 CI나 서버 규칙으로 대체하지 않는다.
