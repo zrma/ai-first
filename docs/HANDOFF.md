@@ -2,7 +2,7 @@
 
 ## 현재 단계
 
-현재 stable은 `v1.10.5`이다. 조건에 따라 달라지는 동작을 비교하는 검증 지침을 반영했다.
+현재 stable은 `v1.10.6`이다. 로컬 VCS 잔여물 진단과 일괄 재검사를 지원한다.
 소비 저장소는 검증한 signed source tag를 고정한다.
 로컬 시작·선형 통합·종료 흐름의 실행 계약은 `docs/VCS_CLOSEOUT.md`가 소유한다.
 이전 source/tag/release와 도입 이전 이력은 보존했다.
@@ -13,8 +13,8 @@
 한계를 owning artifact로 이관했다. 완료 packet과 active pointer는 제거했다.
 release source tag와 이후 완료 문서 main은 구별한다.
 
-개발본의 선택형 `vcs-closeout`은 start/resume/own/integrate/audit/finish를 제공한다.
-잔여물 진단과 새 북마크 검사는 다음 릴리스와 소비자 갱신 후 적용된다. 시작 기록은
+선택형 `vcs-closeout`은 start/resume/own/integrate/audit/finish를 제공한다.
+여러 저장소의 종료 기록은 `audit-batch`로 함께 확인한다. 시작 기록은
 저장소 밖 private 파일이며 native start/finalize에 같은 세션을 전달한다. 종료 시
 기존 WIP·workspace·bookmark·tag 보존과 소유 사본의 등록·경로 회수를 대조한다.
 standalone은 생성물 무결성만 검사하고 로컬 절차를 CI나 서버 규칙으로 대체하지 않는다.

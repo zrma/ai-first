@@ -359,6 +359,29 @@ def audit_session(root: Path, state: dict, keep: list[str]) -> dict:
     }
 
 
+def inherited_copy(root: Path, state: dict, target: str, main: str) -> str | None:
+    """기존 작업이 실제로 통합된 경우에만 빈 후속 사본으로 마감할 수 있다."""
+    if not state["inherited"]:
+        return None
+    original = state["working_copy"]
+    if revision_id(root, "@", True) == original or not is_ancestor(root, target, main):
+        return original
+    # 미출고 로컬 결과 위에 있던 빈 사본은 부모가 모두 통합되면 보호가 끝난다.
+    if jj(root, "log", "-r", original, "--no-graph", "-T", "empty") == "true":
+        if not jj(root, "log", "-r", f"parents({original}) ~ ::{target}", "--no-graph", "-T", "commit_id"):
+            return None
+    # 동시 작업이 설명만 바꿔 출고된 경우에도 같은 change, 부모와 전체 트리를 요구한다.
+    template = r'change_id ++ " " ++ parents.map(|p| p.commit_id()).join(" ")'
+    identity = jj(root, "log", "-r", original, "--no-graph", "-T", template)
+    change = identity.split(" ", 1)[0]
+    matches = jj(root, "log", "-r", f"::{target} & change_id({change})", "--no-graph",
+                 "-T", 'commit_id ++ "\n"').splitlines()
+    if len(matches) == 1 and jj(root, "log", "-r", matches[0], "--no-graph", "-T", template) == identity:
+        if not jj(root, "diff", "--from", original, "--to", matches[0], "--name-only"):
+            return None
+    return original
+
+
 def finish_session(root: Path, state: dict, keep: list[str]) -> None:
     target = state.get("candidate")
     if not target:
@@ -391,7 +414,7 @@ def finish_session(root: Path, state: dict, keep: list[str]) -> None:
     if pending:
         raise StateError("remaining " + ", ".join(pending) + "; run audit for private details")
     state["retained_bookmarks"] = report["retained_bookmarks"]
-    check_closeout(root, target, set(state["workspaces"]), [Path(p) for p in state["owned_paths"]], state["working_copy"] if state["inherited"] else None, state["heads"], [Path(p) for p in state["worktrees"]])
+    check_closeout(root, target, set(state["workspaces"]), [Path(p) for p in state["owned_paths"]], inherited_copy(root, state, target, current_main), state["heads"], [Path(p) for p in state["worktrees"]])
     state["finished"] = True
 
 

@@ -225,3 +225,10 @@ adoption scaffold 확대는 반복되는 수동 overlay 오류가 확인될 때 
 별도 VCS profile, opt-in 종료 hook, optional lifecycle namespace·terminal vocabulary와
 native gate 선언 확장도 실제 소비 요구나 반복 실패가 확인되면 범위와 compatibility를
 별도 평가한다. 기존 구조를 미리 일반화하거나 종료 hook을 기본 설치하지 않는다.
+
+## Local closeout audit
+
+`1.10.6`은 선택형 VCS 마감 절차에 `audit`과 `audit-batch`를 추가한다. 종료 시
+새로 생긴 미분류 북마크도 검사한다. 미출고 후보를 직접 가리키는 단일 새 북마크는
+보존하며 다른 보존 대상은 이름으로 지정한다. 이전 세션은 경고 후 재개할 수 있다.
+기존 선언과 lock 스키마는 유지한다. 자세한 절차는 `docs/VCS_CLOSEOUT.md`에 있다.

@@ -384,6 +384,35 @@ class JujutsuCloseoutTests(RepositoryTest):
         self.session("finish")
         self.session("finish", ok=False)
 
+    def test_local_result_integrated_with_followup_can_finish(self):
+        prior = self.candidate()
+        self.run_command("jj", "bookmark", "create", "feature/prior", "-r", prior)
+        self.run_command("jj", "new")
+        self.session("start")
+        (self.root / "followup").write_text("release")
+        candidate = self.value("@", "commit_id")
+        self.session("integrate", "--revision", candidate)
+        self.publish_local(candidate)
+        self.session("finish")
+
+    def test_inherited_description_only_publication_requires_identical_tree(self):
+        (self.root / "user").write_text("original")
+        self.session("start")
+        self.run_command("jj", "describe", "-m", "test: concurrent publication")
+        candidate = self.value("@", "commit_id")
+        self.session("integrate", "--revision", candidate)
+        self.publish_local(candidate)
+        self.session("finish")
+
+    def test_changed_inherited_content_cannot_be_exempted_by_publication(self):
+        (self.root / "user").write_text("original")
+        self.session("start")
+        (self.root / "user").write_text("changed")
+        candidate = self.value("@", "commit_id")
+        self.session("integrate", "--revision", candidate)
+        self.publish_local(candidate)
+        self.assertIn("inherited working copy changed", self.session("finish", ok=False).stderr)
+
     def test_session_keeps_an_inherited_empty_copy_on_unique_work(self):
         self.candidate()
         self.run_command("jj", "new")

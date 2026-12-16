@@ -81,7 +81,11 @@ python3 .ai-first/vcs.py finish
 소유 경로의 directory/symlink 잔여물을 검사한다. 공유 Git hook의 직접 경로 참조와 hooksPath도 확인한다. package prepare가 공통 hook을
 임시 사본의 실행 파일에 연결했다면 canonical workspace에서 native hook 설치 절차로
 복구한다. 사용자 정의 hook을 무조건 덮어쓰지 않으며 검사기는 hook을 실행하지 않는다.
-기존 dirty WC는 정확한 시작 ID를,
+기존 dirty WC는 정확한 시작 ID를 유지한다. 완료 후보가 기본 브랜치에 포함되고
+새 빈 WC가 그 후보 위에 있을 때만 예외를 인정한다. 시작 WC가 비어 있었다면 부모
+전체가 후보 이력에 있어야 한다. 변경이 있었다면 같은 change ID와 부모, 동일한
+전체 파일 트리가 후보 이력에 있어야 한다. 이때도 기존 북마크는 종료까지 보존한다.
+
 기존 secondary workspace는 시작 위치와 ID를, 기존 bookmark와 release tag는 원래
 대상을 유지해야 한다. 동시 작업으로 바뀌면 삭제/복원하지 않고 보존·분류 후 재개한다.
 성공한 기록은 재사용하지 않는다. 실패·중단은 완료가 아니며 기록과 이유·재개점을 남긴다.
