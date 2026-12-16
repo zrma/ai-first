@@ -145,6 +145,10 @@ canonical 설치 절차를 사용한다. 기존 CLI/schema, profile 선택과 re
 
 ## Source identity
 
+`1.10.5`는 verification 프로필의 검증 지침을 보완한다. 같은 사례에서 조건만
+바꾸어 변경 대상과 유지할 동작을 확인하고 검증하지 못한 조건을 명시한다.
+기존 프로필 선택, CLI와 스키마를 유지한다.
+
 `1.10.4`는 `openai-agent-guidance` 기준을 GPT-6.3 Astra로 갱신한다.
 Pro·Ultrafast 전환과 고정 추론 강도 및 지속 추론의 설정 차이를 설명한다.
 schema, CLI, profile 선택과 제품 실행 설정은 유지한다. 소비자는 release pin과

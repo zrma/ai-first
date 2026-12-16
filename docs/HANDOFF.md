@@ -2,7 +2,7 @@
 
 ## 현재 단계
 
-현재 stable은 `v1.10.4`이다. GPT-6.3 Astra 이관 지침을 반영했다.
+현재 stable은 `v1.10.5`이다. 조건에 따라 달라지는 동작을 비교하는 검증 지침을 반영했다.
 소비 저장소는 검증한 signed source tag를 고정한다.
 로컬 시작·선형 통합·종료 흐름의 실행 계약은 `docs/VCS_CLOSEOUT.md`가 소유한다.
 이전 source/tag/release와 도입 이전 이력은 보존했다.
