@@ -281,9 +281,18 @@ class JujutsuCloseoutTests(RepositoryTest):
         self.publish_local(candidate)
         self.session("finish", ok=False)
         self.session("finish", "--keep-bookmark", "feature/typo", ok=False)
-        self.session("finish", "--keep-bookmark", "feature/left")
+        self.session("finish", "--keep-bookmark", "feature/left", ok=False)
+        self.run_command("jj", "bookmark", "delete", "feature/left")
+        self.session("finish")
+
+    def test_bookmark_policy_rejects_non_boolean(self):
+        (self.root / ".ai-first.toml").write_text('[vcs]\nallow_extra_bookmarks = "false"\n')
+        self.assertIn("boolean", self.session("start", ok=False).stderr)
 
     def test_audit_separates_preexisting_work_and_local_result(self):
+        (self.root / ".ai-first.toml").write_text("[vcs]\nallow_extra_bookmarks = true\n")
+        self.run_command("jj", "describe", "-m", "test: enable bookmark retention")
+        self.publish_local(self.value("@", "commit_id"))
         previous = self.candidate()
         self.run_command("jj", "new", "main")
         self.assertIn("Pre-existing", self.session("start").stderr)
@@ -292,10 +301,14 @@ class JujutsuCloseoutTests(RepositoryTest):
         self.session("integrate", "--revision", candidate)
         self.run_command("jj", "bookmark", "create", "feature/local", "-r", candidate)
         self.run_command("jj", "new")
-        report = json.loads(self.session("audit").stdout)
+        self.session("finish", ok=False)
+        self.session("audit", "--keep-bookmark", "feature/typo", ok=False)
+        keep = ("--keep-bookmark", "feature/local")
+        report = json.loads(self.session("audit", *keep).stdout)
         self.assertEqual(report["retained_bookmarks"], ["feature/local"])
         self.assertEqual(report["inherited_heads"], [previous])
-        self.session("finish")
+        self.session("finish", *keep)
+        self.run_command("python3", str(CHECK), "audit-batch", str(self.base / "session.json"))
 
     def test_session_rejects_reclassification_by_editing_saved_state(self):
         self.session("start")
@@ -437,7 +450,12 @@ class JujutsuCloseoutTests(RepositoryTest):
         self.session("integrate", "--revision", candidate)
         self.run_command("jj", "bookmark", "create", "feature/completed", "-r", candidate)
         self.run_command("jj", "new")
-        self.session("finish")
+        self.assertIn("unclassified bookmarks", self.session("finish", ok=False).stderr)
+        keep = ("--keep-bookmark", "feature/completed")
+        self.session("audit", *keep, ok=False)
+        (self.root / ".ai-first.toml").write_text("[vcs]\nallow_extra_bookmarks = true\n")
+        self.session("finish", *keep, ok=False)
+        self.assertEqual(self.value("feature/completed", "commit_id"), candidate)
         self.assertEqual(self.value("main", "commit_id"), initial)
 
     def test_session_rejects_divergence_before_bookmark_move(self):

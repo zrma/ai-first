@@ -4,6 +4,16 @@
 native runner를 하나의 명령으로 연결하고 실행 결과와 source freshness를 공통 형식으로
 처리한다. 제품별 acceptance와 native lifecycle은 repository가 계속 소유한다.
 
+## 검사 결과 읽기
+
+`python3 .ai-first/verify.py --run --summary`로 전체 판정과 검사별 결과·범위를 확인한다.
+`--plan --summary`는 실행 전에 명령과 범위를 보여 준다. `--report FILE --summary`는
+저장한 결과의 유효성을 다시 확인한다. 옵션을 생략한 stdout과 `--output` 파일은 JSON이다.
+일부만 실행하면 나머지는 미실행이며, 소스가 바뀌면 개별 검사가 통과해도 결과는 무효다.
+
+`ai-first-verify`는 에이전트의 검증 절차다. 실행기는 `verification.toml`에서 검사 이름과
+실행 명령을 읽는다. 예를 들어 `native-check`는 기존 명령 하나에 붙인 이름이다.
+
 ## 설치와 연결
 
 기존 `.ai-first.toml`의 `profiles` 배열에 `verification`을 추가하고, 선택한 framework

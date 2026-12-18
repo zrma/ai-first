@@ -7,6 +7,10 @@
 로컬 시작·선형 통합·종료 흐름의 실행 계약은 `docs/VCS_CLOSEOUT.md`가 소유한다.
 이전 source/tag/release와 도입 이전 이력은 보존했다.
 
+개발본에는 새 보조 북마크 기본 거부와 검증 결과 `--summary`를 추가했다. 릴리스 시
+기존 보존 예외와 진행 중인 세션을 확인한다. 정책은 `docs/VCS_CLOSEOUT.md`,
+표시 방식은 `docs/VERIFICATION.md`를 따른다.
+
 ## 현재 milestone
 
 활성 milestone은 없다. 로컬 VCS lifecycle과 활성 소비 갱신을 검증하고 의도·결정·

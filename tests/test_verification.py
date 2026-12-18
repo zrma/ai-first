@@ -59,6 +59,21 @@ class VerificationTests(unittest.TestCase):
         with self.assertRaises(v.VerificationError):
             self.run_checks(['unknown'])
 
+    def test_summary_preserves_partial_scope_and_json_report(self):
+        self.binding([('one', self.python('pass'), ''), ('two', self.python('pass'), '')])
+        report = Path(self.temp.name) / 'summary.json'
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            code = v.main(['--repo', str(self.root), '--run', '--select', 'one',
+                           '--summary', '--output', str(report)])
+        self.assertEqual(code, 1)
+        self.assertIn('1/2', output.getvalue())
+        self.assertIn('two · 미실행', output.getvalue())
+        self.assertIn('unit behavior', output.getvalue())
+        self.assertEqual(json.loads(report.read_text())['status'], 'incomplete')
+        (self.root / 'change').write_text('changed')
+        self.assertIn('결과 무효', v.summary(v.inspect_report(self.root, report)))
+
     def test_timeout(self):
         self.binding([('slow', self.python('import time; time.sleep(20)'), 'timeout_seconds = 1')])
         result = self.run_checks()

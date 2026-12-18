@@ -280,8 +280,34 @@ def inspect_report(root: Path, path: Path) -> dict:
     return report
 
 
+def summary(result: dict) -> str:
+    labels = {
+        "ready": "검사 계획", "unbound": "연결된 검사 없음 · 아래는 후보", "bound": "검사 연결 완료",
+        "passed": "통과", "incomplete": "검증 미완료", "stale": "소스 변경으로 결과 무효 · 다시 검증하세요",
+        "failed": "실패", "skipped": "건너뜀", "unavailable": "실행 불가",
+        "timeout": "시간 초과", "interrupted": "중단", "not_run": "미실행",
+    }
+    status = result["status"]
+    if status == "bound":
+        return f"{labels[status]} · {', '.join(result['checks'])}\n설정을 확인한 뒤 render를 실행하세요."
+    checks = result["checks"] or result.get("candidates", [])
+    title = labels[status]
+    if status in {"passed", "incomplete", "stale"}:
+        passed = sum(c["status"] == "passed" for c in checks)
+        title += f" · 개별 검사 {passed}/{len(checks)} 통과"
+    lines = [title]
+    for check in checks:
+        detail = labels[check["status"]] if "status" in check else " ".join(check["argv"])
+        if check.get("exit_code"):
+            detail += f" (종료 코드 {check['exit_code']})"
+        lines.append(f"- {check['id']} · {detail} · {' / '.join(check['coverage'])}")
+    lines.append("표시된 범위만 판정합니다. 검사 내부의 생략 항목은 실행 로그에서 확인하세요.")
+    return "\n".join(lines)
+
+
 def configure_parser(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--repo", type=Path, default=Path.cwd())
+    parser.add_argument("--summary", action="store_true", help="show check scope and results in plain text; --output stays JSON")
     actions = parser.add_mutually_exclusive_group(required=True)
     actions.add_argument("--plan", action="store_true")
     actions.add_argument("--bind", nargs="+", metavar="CANDIDATE")
@@ -318,10 +344,13 @@ def dispatch(arguments: argparse.Namespace) -> int:
         if arguments.output:
             with arguments.output.open("x", encoding="utf-8") as handle:
                 handle.write(encoded)
-        print(encoded, end="")
+        if arguments.summary:
+            print(summary(result))
+        else:
+            print(encoded, end="")
         return 0 if result["status"] in {"ready", "unbound", "bound", "passed"} else 1
     except (VerificationError, OSError) as error:
-        print(json.dumps({"status": "error", "error": str(error)}))
+        print(f"검증 오류 · {error}" if arguments.summary else json.dumps({"status": "error", "error": str(error)}))
         return 2
 
 

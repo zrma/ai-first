@@ -13,7 +13,8 @@ repository의 native runner와 acceptance 자료는 제품별 판단 근거를 �
    binding 변경 뒤 pinned framework로 render한다. native 명령 목록을 다시 복제하지 않는다.
 2. `python3 .ai-first/verify.py --run`을 실행한다. 좁은 작업은 `--select ID`, 결과 보존은
    `--output <private-report>`를 사용한다. output은 repository 밖의 새 파일이어야 한다.
-3. check별 status, coverage와 native 출력의 test count/skip을 읽는다. 내부 skip을 exit 0으로
+3. 사람이 읽는 결과에는 `--summary`를 사용한다. 전체 판정, 실패·미실행 범위와 필요한 후속 조치를 먼저 알린다.
+   check별 status, coverage와 native 출력의 test count/skip을 읽는다. 내부 skip을 exit 0으로
    숨기는 runner의 passed를 full gate로 보고하지 않는다. 미선택 check의 not_run은 정상이다.
 4. 기존 결과는 `--report <private-report>`로 source와 binding freshness를 확인한다.
    ignored dependency, 외부 상태와 실행 환경의 동일성은 이 검사로 보증하지 않는다.

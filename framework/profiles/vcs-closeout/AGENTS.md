@@ -11,6 +11,9 @@
 - 검증·description 이후 통합 직전에 `python3 .ai-first/vcs.py integrate --revision
   <candidate>`를 실행한다. publication 승인 시 fetch 후 `--remote origin`도 지정한다.
   현재 main과 최신 remote 위의 선형 후보만 허용하며 stale 상태는 merge로 우회하지 않는다.
+- 새 보조 북마크는 기본적으로 남기지 않는다. 저장소가 시작과 종료 시 모두
+  `[vcs].allow_extra_bookmarks = true`인 경우에만 `--keep-bookmark <exact-name>`으로
+  지정해 보존한다. 출고 권한이 없으면 결과를 보존하고 미완료 상태와 재개점을 알린다.
 - native finalize는 위 통합 검사를 bookmark 이동 전에 연결하고, 출고 권한·공개 gate를
   별도로 지킨다. helper 성공만으로 마감하지 않는다. 작업 결과에 durable bookmark를 남기고
   task-owned 사본의 고유 결과·등록·실제 경로를 확인한 뒤 회수한다.
