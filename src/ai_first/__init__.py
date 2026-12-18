@@ -1,3 +1,3 @@
 """AI-first project operating framework."""
 
-VERSION = "1.10.6"
+VERSION = "1.10.7"
