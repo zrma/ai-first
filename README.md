@@ -18,7 +18,7 @@ AI는 맥락 복원, 다음 과제 발견, 계획, 구현, 검증, 문서화와 
 
 ## 현재 상태
 
-현재 stable은 [v1.10.8](https://github.com/zrma/ai-first/releases/tag/v1.10.8)이다.
+현재 stable은 [v1.11.0](https://github.com/zrma/ai-first/releases/tag/v1.11.0)이다.
 새 보조 북마크는 기본적으로 마감을 차단한다. 검증 결과는 `--summary`로 요약할 수 있다.
 선택형 `vcs-closeout`이 agent 변경 작업의 시작 기록, 작업 사본 소유, 선형 통합과
 회수 후 종료 확인을 하나의 private 로컬 세션으로 연결한다. 공유 Git hook의 임시 경로 참조도 검출한다. generated 지침과 기존

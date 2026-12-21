@@ -6,3 +6,12 @@ argv = ["bash", "scripts/check.sh"]
 coverage = ["Framework canonical local gate: drift, interface, publication, CI contract, navigation and unit tests; no consumer product or live acceptance."]
 timeout_seconds = 300
 skip_exit_codes = []
+
+[[checks]]
+id = "docs"
+argv = ["python3", "scripts/check-navigation.py"]
+coverage = ["문서 링크와 활성 작업 참조"]
+
+[[scopes]]
+paths = ["README.md", "docs/VERIFICATION.md", "docs/VCS_CLOSEOUT.md", "docs/HANDOFF.md"]
+checks = ["docs"]

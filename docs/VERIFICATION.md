@@ -4,12 +4,54 @@
 native runner를 하나의 명령으로 연결하고 실행 결과와 source freshness를 공통 형식으로
 처리한다. 제품별 acceptance와 native lifecycle은 repository가 계속 소유한다.
 
+## 변경 범위별 검증
+
+기준은 작업 시작 전에 확인한 통합 대상의 전체 커밋 ID다. 여러 커밋을 출고할 때
+마지막 커밋의 부모만 사용하면 앞선 변경이 누락된다. 기본 작업 공간의 jj 예시는 다음과 같다.
+
+```sh
+base=$(jj log -r main --no-graph -T commit_id)
+python3 .ai-first/verify.py --plan --base "$base" --summary
+python3 .ai-first/verify.py --run --base "$base" --summary
+```
+
+기존 `[[checks]]`에 저장소의 가벼운 검사도 등록하고 아래처럼 정확한 경로와 검사
+ID를 연결한다. 아래 예시는 기존 `native-check`가 있는 저장소에 추가하는 설정이다.
+
+```toml
+[[checks]]
+id = "interface"
+argv = ["scripts/check-agent-harness-interface.sh"]
+coverage = ["생성물 무결성, 하네스와 공개 경계"]
+
+[[scopes]]
+paths = ["AGENTS.md", "docs/agent-harness.md", ".ai-first.lock"]
+checks = ["interface"]
+```
+
+- 변경된 각 파일과 겹치는 모든 규칙의 검사 합집합을 선언 순서대로 실행한다. 디렉터리
+  또는 glob을 암묵적으로 허용하지 않는다. 제품 문서는 저장소의 링크 검사, 제품 코드는
+  영향이 확인된 테스트를 연결한다. 범위가 불확실한 경로는 등록하지 않는다.
+- 직접 조상 또는 그 이전 조상의 40자리 소문자 SHA와 현재 작업 내용을 비교한다.
+  Git은 미추적 파일도 포함하며 jj는 스냅샷에 포함된 파일을 사용한다. 이름 변경 전후를
+  모두 고려한다. 기준 누락, 빈 차이, 조회 실패, 규칙 없는 경로와 혼합 변경은 전체로
+  돌아간다. binding과 CI workflow는 좁은 규칙에 등록할 수 없다. 잘못된 설정은 오류다.
+- 릴리스와 전체 검사는 `--base` 없이 실행한다. CI에서는 push 이전 SHA 또는 PR의
+  기준 SHA가 유효한 경우에만 범위를 줄인다. 저장소 자체의 필수 출고 검사는 유지한다.
+- `scoped_passed`는 선택된 필수 검사 통과(종료 코드 0)다. 제외 항목은 `scope.excluded`와
+  `not_run`으로 남긴다. 전체 통과는 `passed`다. 수동 `--select`와 혼용하지 않는다.
+  저장한 보고서를 읽을 때 기준과 현재 규칙으로 범위를 재계산한다. 보고서 자체는
+  인증된 증명이 아니므로 원래 기준과 대상도 대조한다.
+- 같은 프레임워크 릴리스의 전체 검사는 해당 소스에서 한 번 수행한다. 소비 저장소는
+  서명된 핀, 생성물, 하네스와 자체 검증 범위를 각각 확인한다. 여러 저장소에 걸쳐
+  무거운 로컬 검사는 한 번에 하나씩 실행한다.
+
 ## 검사 결과 읽기
 
 `python3 .ai-first/verify.py --run --summary`로 전체 판정과 검사별 결과·범위를 확인한다.
 `--plan --summary`는 실행 전에 명령과 범위를 보여 준다. `--report FILE --summary`는
 저장한 결과의 유효성을 다시 확인한다. 옵션을 생략한 stdout과 `--output` 파일은 JSON이다.
-일부만 실행하면 나머지는 미실행이며, 소스가 바뀌면 개별 검사가 통과해도 결과는 무효다.
+수동으로 일부만 실행하면 나머지는 미실행이며, 소스가 바뀌면 개별 검사가 통과해도 결과는 무효다.
 
 `ai-first-verify`는 에이전트의 검증 절차다. 실행기는 `verification.toml`에서 검사 이름과
 실행 명령을 읽는다. 예를 들어 `native-check`는 기존 명령 하나에 붙인 이름이다.

@@ -1,5 +1,11 @@
 # Compatibility
 
+## 변경 범위 검사
+
+1.11.0은 검증 설정에 선택형 `[[scopes]]`를 추가한다. 기존 binding과 전체 실행은
+유지한다. 이전 실행기는 새 필드를 거부하므로 핀과 생성물을 함께 올린 뒤 사용한다.
+자동화에서 범위 통과와 전체 통과를 구별하는 방법은 `docs/VERIFICATION.md`를 따른다.
+
 ## Version axes
 
 AI-first v1은 서로 다른 compatibility 축을 명시적으로 분리한다.

@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 from ai_first import verification as v
@@ -38,6 +39,89 @@ class VerificationTests(unittest.TestCase):
     def run_checks(self, selected=None):
         with contextlib.redirect_stderr(io.StringIO()):
             return v.run(self.root, selected)
+
+    def scoped_repo(self):
+        self.binding([('docs', self.python('pass'), ''), ('api', self.python('pass'), ''),
+                      ('product', self.python('raise SystemExit(4)'), '')])
+        with (self.root / v.BINDING).open('a') as stream:
+            stream.write('[[scopes]]\npaths=["README.md","shared"]\nchecks=["docs"]\n'
+                         '[[scopes]]\npaths=["api","shared"]\nchecks=["api"]\n')
+        (self.root / 'README.md').write_text('old')
+        (self.root / 'product').write_text('product')
+        def git(*args):
+            return subprocess.check_output(['git', *args], cwd=self.root, text=True).strip()
+        git('init', '-q')
+        git('add', '.')
+        git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.test',
+            '-c', 'commit.gpgsign=false', 'commit', '-qm', 'baseline')
+        return git('rev-parse', 'HEAD')
+
+    def test_scoped_union_and_report(self):
+        base = self.scoped_repo()
+        (self.root / 'shared').touch()
+        self.assertEqual(v.plan(self.root, base)['scope']['required'], ['docs', 'api'])
+        result = v.run(self.root, base=base)
+        self.assertEqual(result['status'], 'scoped_passed')
+        self.assertEqual([c['status'] for c in result['checks']], ['passed', 'passed', 'not_run'])
+        self.assertIn('범위 제외', v.summary(result))
+        path = self.root.parent / 'out'
+        path.write_text(json.dumps(result))
+        self.assertEqual(v.inspect_report(self.root, path)['status'], 'scoped_passed')
+        result['scope']['required'].pop()
+        path.write_text(json.dumps(result))
+        with self.assertRaises(v.VerificationError):
+            v.inspect_report(self.root, path)
+        (self.root / 'other').touch()
+        self.assertEqual(v.inspect_report(self.root, path)['status'], 'stale')
+
+    def test_unknown_mixed_empty_and_unavailable_base_use_full_gate(self):
+        base = self.scoped_repo()
+        self.assertEqual(v.plan(self.root, base)['scope']['mode'], 'full')
+        (self.root / 'README.md').write_text('updated')
+        for bad in ('HEAD', '0' * 40, '--help', ''):
+            self.assertEqual(v.plan(self.root, bad)['scope']['mode'], 'full')
+        self.assertEqual(v.run(self.root)['status'], 'incomplete')
+        with self.assertRaises(v.VerificationError):
+            v.run(self.root, ['docs'], base)
+        (self.root / 'new\nsource').touch()
+        self.assertEqual(v.run(self.root, base=base)['status'], 'incomplete')
+
+    def test_staged_rename_and_binding_edit_cannot_hide_changes(self):
+        base = self.scoped_repo()
+        subprocess.run(['git', 'mv', 'product', 'api'], cwd=self.root, check=True)
+        self.assertEqual(v.plan(self.root, base)['scope']['mode'], 'full')
+        subprocess.run(['git', 'mv', 'api', 'product'], cwd=self.root, check=True)
+        (self.root / 'README.md').unlink()
+        self.assertEqual(v.plan(self.root, base)['scope']['mode'], 'scoped')
+        with (self.root / v.BINDING).open('a') as stream:
+            stream.write('\n')
+        self.assertEqual(v.plan(self.root, base)['scope']['mode'], 'full')
+
+    def test_invalid_rules_and_scoped_failures(self):
+        base = self.scoped_repo()
+        path = self.root / v.BINDING
+        original = path.read_text()
+        for item in ('../escape', '*.md', v.BINDING, '.github/workflows/build.yml'):
+            path.write_text(original.replace('README.md', item))
+            with self.assertRaises(v.VerificationError):
+                v.load_checks(self.root)
+        path.write_text(original.replace('checks=["api"]', 'checks=["missing"]'))
+        with self.assertRaises(v.VerificationError):
+            v.load_checks(self.root)
+        path.write_text(original)
+        (self.root / 'README.md').touch()
+        (self.root / 'README.md').write_text('changed')
+        with unittest.mock.patch.object(v, 'execute', return_value={'id':'docs','status':'interrupted'}):
+            self.assertEqual(v.run(self.root, base=base)['status'], 'incomplete')
+
+    @unittest.skipUnless(shutil.which("jj"), "jj required")
+    def test_jj_scope_includes_unsaved_files(self):
+        base = self.scoped_repo()
+        subprocess.run(['jj', 'git', 'init', '--colocate'], cwd=self.root, check=True, capture_output=True)
+        (self.root / 'README.md').write_text('updated')
+        self.assertEqual(v.run(self.root, base=base)['status'], 'scoped_passed')
+        (self.root / 'product').unlink()
+        self.assertEqual(v.plan(self.root, base)['scope']['mode'], 'full')
 
     def test_statuses_are_not_flattened_to_success(self):
         self.binding([
