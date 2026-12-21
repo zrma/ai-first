@@ -1,5 +1,11 @@
 # Compatibility
 
+## 승인된 북마크 정리
+
+1.12.0은 `vcs-closeout`의 `audit`과 `finish`에 선택형 `--retire-bookmark`를 추가한다.
+기존 명령과 기본 보호 규칙, 세션 스키마는 유지한다. 이전 버전에서 시작한 세션도
+재사용할 수 있다. 정리할 이름과 대체 커밋의 검증 조건은 [VCS 절차](VCS_CLOSEOUT.md)를 따른다.
+
 ## 변경 범위 검사
 
 1.11.0은 검증 설정에 선택형 `[[scopes]]`를 추가한다. 기존 binding과 전체 실행은

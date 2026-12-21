@@ -2,7 +2,7 @@
 
 ## 현재 단계
 
-현재 stable은 `v1.11.0`이다. 로컬 VCS 잔여물 진단과 일괄 재검사를 지원한다.
+현재 stable은 `v1.12.0`이다. 로컬 VCS 잔여물 진단과 일괄 재검사를 지원한다.
 소비 저장소는 검증한 signed source tag를 고정한다.
 로컬 시작·선형 통합·종료 흐름의 실행 계약은 `docs/VCS_CLOSEOUT.md`가 소유한다.
 이전 source/tag/release와 도입 이전 이력은 보존했다.
@@ -15,7 +15,7 @@
 미종료 상태를 함께 보고한다. 일괄 정리 전에 `docs/VCS_CLOSEOUT.md`의 이전 작업
 점검 절차를 따른다. 변경 범위 검증은 `docs/VERIFICATION.md`에 따라 기준 커밋을 지정한다. 제품 릴리스에는 전체 검사를 유지한다.
 
-개발판은 명시적으로 승인한 로컬 중복 북마크 정리를 `audit`과 `finish`에서 검증한다.
+v1.12.0은 명시적으로 승인한 로컬 중복 북마크 정리를 `audit`과 `finish`에서 검증한다.
 기존 세션은 재생성하지 않고 `docs/VCS_CLOSEOUT.md`의 정리 절차를 따른다.
 
 ## 현재 milestone
