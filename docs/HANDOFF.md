@@ -15,6 +15,9 @@
 미종료 상태를 함께 보고한다. 일괄 정리 전에 `docs/VCS_CLOSEOUT.md`의 이전 작업
 점검 절차를 따른다. 변경 범위 검증은 `docs/VERIFICATION.md`에 따라 기준 커밋을 지정한다. 제품 릴리스에는 전체 검사를 유지한다.
 
+개발판은 명시적으로 승인한 로컬 중복 북마크 정리를 `audit`과 `finish`에서 검증한다.
+기존 세션은 재생성하지 않고 `docs/VCS_CLOSEOUT.md`의 정리 절차를 따른다.
+
 ## 현재 milestone
 
 활성 milestone은 없다. 로컬 VCS lifecycle과 활성 소비 갱신을 검증하고 의도·결정·

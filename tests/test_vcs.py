@@ -473,6 +473,55 @@ class JujutsuCloseoutTests(RepositoryTest):
         self.publish_local(candidate)
         self.assertIn("inherited working copy changed", self.session("finish", ok=False).stderr)
 
+    def duplicate_bookmark(self, content="completed", unique_parent=False):
+        base = self.value("main", "commit_id")
+        replacement = self.candidate()
+        self.publish_local(replacement)
+        self.run_command("jj", "new", base)
+        if unique_parent:
+            (self.root / "unique").write_text("unpublished")
+            self.run_command("jj", "new")
+        (self.root / "result").write_text(content)
+        self.run_command("jj", "describe", "-m", "test: local version")
+        old = self.value("@", "commit_id")
+        self.run_command("jj", "bookmark", "create", "feature/local", "-r", old)
+        self.run_command("jj", "new")
+        self.session("start")
+        self.session("integrate", "--revision", "main")
+        return old, replacement
+
+    def test_retire_duplicate_after_failed_finish(self):
+        old, replacement = self.duplicate_bookmark()
+        args = ("--retire-bookmark", "feature/local", replacement)
+        path = self.base / "session.json"
+        before = path.read_bytes()
+        self.session("audit", *args)
+        self.session("finish", *args, ok=False)
+        self.run_command("jj", "new", "main")
+        self.run_command("jj", "bookmark", "forget", "feature/local")
+        self.run_command("jj", "abandon", old)
+        self.session("finish", ok=False)
+        self.session("finish", *args, *args, ok=False)
+        self.session("finish", "--retire-bookmark", "main", replacement, ok=False)
+        self.session("finish", "--retire-bookmark", "unknown", replacement, ok=False)
+        self.session("finish", "--retire-bookmark", "feature/local", old, ok=False)
+        self.assertEqual(before, path.read_bytes())
+        self.session("finish", *args)
+        record = json.loads(path.read_bytes())
+        self.assertEqual(record["bookmarks"]["feature/local"], old)
+        self.assertEqual(record["retired_bookmarks"], {"feature/local": replacement})
+        self.assertTrue(record["finished"])
+
+    def test_retirement_preserves_whitespace(self):
+        _, replacement = self.duplicate_bookmark("completed ")
+        failure = self.session("audit", "--retire-bookmark", "feature/local", replacement, ok=False)
+        self.assertIn("patch differs", failure.stderr)
+
+    def test_retirement_rejects_unique_parent(self):
+        _, replacement = self.duplicate_bookmark(unique_parent=True)
+        failure = self.session("audit", "--retire-bookmark", "feature/local", replacement, ok=False)
+        self.assertIn("unintegrated parent", failure.stderr)
+
     def test_session_keeps_an_inherited_empty_copy_on_unique_work(self):
         self.candidate()
         self.run_command("jj", "new")
