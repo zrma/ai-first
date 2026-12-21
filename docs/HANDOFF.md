@@ -11,6 +11,10 @@
 일부만 실행한 결과를 해석할 때는 소스 변경 여부를 먼저 확인한다.
 실행 결과의 의미는 `docs/VERIFICATION.md`를 따른다.
 
+개발본의 `scan-residue`는 이전부터 존재한 보조 작업 공간과 명시한 외부 세션의
+미종료 상태를 함께 보고한다. 일괄 정리 전에 `docs/VCS_CLOSEOUT.md`의 이전 작업
+점검 절차를 따른다. 현재 stable에는 아직 포함되지 않았다.
+
 ## 현재 milestone
 
 활성 milestone은 없다. 로컬 VCS lifecycle과 활성 소비 갱신을 검증하고 의도·결정·

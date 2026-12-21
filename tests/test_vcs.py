@@ -352,6 +352,53 @@ class JujutsuCloseoutTests(RepositoryTest):
         self.assertEqual(pending["secondary workspaces"], ["task"])
         self.assertIn(str(git_copy.resolve()), pending["Git worktrees"])
 
+    def test_scan_reports_inherited_workspace_even_without_session_and_preserves_work(self):
+        copy = self.base / "existing"
+        self.run_command("jj", "workspace", "add", "--name", "existing", "-r", "main", str(copy))
+        self.session("start")
+        (copy / "wip").write_text("active")
+        path = self.base / "session.json"
+        before = path.read_bytes()
+        for files in ((), (str(path),)):
+            report = json.loads(self.check("scan-residue", *files, ok=False).stdout)
+            self.assertEqual(report["workspaces"]["existing"]["path"], str(copy.resolve()))
+            self.assertEqual(len(report["sessions"]), len(files))
+            self.assertEqual(report["errors"], [])
+        self.assertEqual(path.read_bytes(), before)
+        self.assertEqual((copy / "wip").read_text(), "active")
+
+    def test_scan_multiple_sessions_and_unregistered_paths(self):
+        path = self.base / "session.json"
+        cache = self.base / "cache"
+        self.session("start")
+        self.session("own", "--path", str(cache))
+        old = self.base / "old"
+        old.write_bytes(path.read_bytes())
+        self.session("integrate", "--revision", "main")
+        self.session("finish")
+        self.check("scan-residue", str(path))
+        report = json.loads(self.check("scan-residue", str(old), str(path), ok=False).stdout)
+        self.assertEqual([row["finished"] for row in report["sessions"]], [False, True])
+        cache.mkdir()
+        report = json.loads(self.check("scan-residue", str(path), ok=False).stdout)
+        self.assertEqual(report["sessions"][0]["remaining_paths"], [str(cache)])
+        old.write_text("broken")
+        self.assertTrue(json.loads(self.check("scan-residue", str(old), ok=False).stdout)["errors"])
+
+    def test_scan_preserves_unfinished_status_across_policy_changes(self):
+        self.session("start")
+        (self.root / ".ai-first.toml").write_text('[vcs]\nbookmark = "other"\n')
+        report = json.loads(self.check("scan-residue", str(self.base / "session.json"), ok=False).stdout)
+        self.assertFalse(report["sessions"][0]["finished"])
+        self.assertIn("policy differs", report["errors"][0])
+        self.assertIn("policy changed", self.session("resume", ok=False).stderr)
+
+    def test_scan_git_only_secondary_registration(self):
+        other = self.base / "git-only"
+        self.run_command("git", "worktree", "add", "--detach", str(other), "main")
+        report = json.loads(self.check("scan-residue", ok=False).stdout)
+        self.assertIn(str(other.resolve()), report["git_worktrees"])
+
     def test_batch_rechecks_finished_sessions_without_reopening_them(self):
         path = self.base / "session.json"
         cache = self.base / "cache"
