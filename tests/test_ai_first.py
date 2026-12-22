@@ -305,6 +305,27 @@ class LifecycleTests(ConsumerTestCase):
 
         self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
 
+    def test_standalone_preserves_native_entries_and_skips_directory_links(self) -> None:
+        temporary, root = self.copy_fixture()
+        self.addCleanup(temporary.cleanup)
+        render_repository(root, FRAMEWORK_ROOT)
+        docs = root / "docs"
+        packet = docs / "todo-local"
+        packet.mkdir(parents=True)
+        evidence = packet / ".evidence"
+        evidence.write_text("keep", encoding="utf-8")
+        target = docs / "unrelated"
+        target.mkdir()
+        link = docs / "todo-link"
+        link.symlink_to(target, target_is_directory=True)
+        result = subprocess.run(
+            [sys.executable, ".ai-first/check.py"], cwd=root,
+            text=True, capture_output=True, check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertTrue(link.is_symlink())
+        self.assertEqual(evidence.read_text(encoding="utf-8"), "keep")
+
     def test_native_packet_survives_update_and_closes_without_new_schema(self) -> None:
         temporary, root = self.copy_fixture()
         self.addCleanup(temporary.cleanup)
@@ -340,6 +361,13 @@ class LifecycleTests(ConsumerTestCase):
                     )
                     for path in native_files:
                         path.unlink()
+                    # 파일만 지운 상태는 로컬 검증에서 감지하고 직접 삭제하지 않는다.
+                    residue = subprocess.run(
+                        [sys.executable, ".ai-first/check.py"], cwd=root,
+                        text=True, capture_output=True, check=False,
+                    )
+                    self.assertEqual(residue.returncode, 1)
+                    self.assertIn("empty active-work directory: docs/todo-retry", residue.stdout)
                     packet.rmdir()
                 self.assertEqual(render_repository(root, FRAMEWORK_ROOT), [])
                 completed = subprocess.run(

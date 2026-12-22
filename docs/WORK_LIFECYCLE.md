@@ -154,8 +154,10 @@ artifact의 목적은 다음 참여자가 결과를 이해하고 사용하고 �
 raw output, transcript와 machine-private evidence는 공개 tracked artifact에 넣지 않는다.
 
 필요한 리뷰 기준의 immutable 참조, 이관과 참조 정합성을 확인한 뒤 역할이 끝난
-todo spec과 질문 파일을 제거하고
-현재 상태 포인터를 갱신한다. 원래 설계와 작업 과정은 VCS 이력에서 추적할 수 있다.
+todo spec과 질문 파일을 제거하고 현재 상태 포인터를 갱신한다.
+이번 작업의 디렉터리가 비었으면 정확한 경로에만 `rmdir`를 실행한다.
+숨김 파일, 별도 증거, 하위 경로나 링크가 남으면 보존하고 용도를 확인한다.
+빈 디렉터리는 VCS에 기록되지 않으므로 로컬 작업 공간에서 검증한다. 원래 설계와 작업 과정은 VCS 이력에서 추적할 수 있다.
 단순히 completed 폴더로 이동하는 것은 artifact 전환을 대신하지 않는다.
 원본 보존은 감사·운영 등 명시적인 필요가 있을 때만 선택하며 보존 이유와 역사적
 상태를 표시한다. 원본을 보존해도 현재 계약 문서로의 지식 이관은 수행한다.
@@ -163,7 +165,7 @@ todo spec과 질문 파일을 제거하고
 ## 검증 경계
 
 `scripts/check.sh`는 generated drift, standalone lifecycle, 문서 참조와 harness
-interface를 검사한다. standalone checker는 terminal `docs/todo-*/spec.md`를
+interface를 검사한다. standalone checker는 terminal `docs/todo-*/spec.md`와 비어 있는 `docs/todo-*` 디렉터리를
 거부한다. 파일 존재 검사로 지식 이관의 의미적 충분성을 증명할 수는 없으므로,
 spec과 결과를 대조하는 완료 검토가 필요하다.
 의도 항목이 있다는 사실만으로 요구사항의 타당성이나 문제 해결을 증명할 수 없다.

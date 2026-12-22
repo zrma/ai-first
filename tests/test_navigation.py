@@ -39,6 +39,12 @@ class NavigationTest(unittest.TestCase):
             for failure in navigation.check_links(self.root)
         ))
 
+    def test_empty_todo_directory_is_reported_without_removal(self) -> None:
+        packet = self.root / "docs" / "todo-empty"
+        packet.mkdir()
+        self.assertIn("docs/todo-empty: empty active-work directory", navigation.check_links(self.root))
+        self.assertTrue(packet.is_dir())
+
     def test_questions_without_active_spec_are_rejected(self) -> None:
         packet = self.root / "docs" / "todo-feature"
         packet.mkdir()

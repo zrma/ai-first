@@ -43,7 +43,11 @@ def check_links(root: Path) -> list[str]:
                 failures.append(f"{path.relative_to(root)}: missing document {target}")
 
     for packet in sorted((root / "docs").glob("todo-*")):
-        if packet.is_dir() and any(packet.rglob("*.md")):
+        if packet.is_symlink() or not packet.is_dir():
+            continue
+        if not any(packet.iterdir()):
+            failures.append(f"{packet.relative_to(root)}: empty active-work directory")
+        elif any(packet.rglob("*.md")):
             for name in ("spec.md", "open-questions.md"):
                 path = packet / name
                 if not path.is_file() or not path.read_text(encoding="utf-8").strip():
