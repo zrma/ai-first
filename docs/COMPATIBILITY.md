@@ -1,5 +1,11 @@
 # Compatibility
 
+## 빈 TODO 디렉터리 검사
+
+1.12.1부터 standalone 검사는 작업 트리에 빈 `docs/todo-*` 디렉터리가 남으면 실패한다.
+완료한 작업의 빈 디렉터리만 `rmdir`로 제거한다. 검사기는 파일이나 링크를 삭제하지 않는다.
+빈 디렉터리는 새 clone에 나타나지 않으므로 로컬에서 검사한다. 선언과 lock 스키마는 유지한다.
+
 ## 승인된 북마크 정리
 
 1.12.0은 `vcs-closeout`의 `audit`과 `finish`에 선택형 `--retire-bookmark`를 추가한다.
