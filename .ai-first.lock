@@ -1,6 +1,6 @@
 {
   "framework": {
-    "digest": "de0b476e56ebe4e131f0f9662c2daebd6e887e31be1c57ad87bed5e34020b037",
+    "digest": "91750cc9f42d718aa2704eba7c0d6ea36f96bd00beaa554d6d7a5c1d4b0d873a",
     "source_commit": null,
     "source_kind": "development",
     "source_revision": null,
@@ -25,7 +25,7 @@
     "src/ai_first/__init__.py": "8e14696263e57fbf56f16b64a5f666d35354137dc32be0fb076a2b19a61a88c6",
     "src/ai_first/__main__.py": "935a1c1166b0c1ea35a82256345000bf2c73ded718d77773bc27a71ecce28f7d",
     "src/ai_first/cli.py": "8ca4a197d802ef6c557a8bfad27994e6f4cdc089cc385e0d3ce2f793b94d762c",
-    "src/ai_first/config.py": "429dd098fa823c64c0dc8cba48378efa8e6f1a7788fd3bdc34cf0e6da82f99aa",
+    "src/ai_first/config.py": "1c76ffa15c02e567fb13b25ce9691119a903b5d30ce78371bbe526bae3c5fe9f",
     "src/ai_first/coordination.py": "dfb2817814a8449a7f0f405dd34e3884cb90fa9bcbca11ab833a96539460efce",
     "src/ai_first/publication.py": "af2beb3e18671267cb8fb1908239f4073abe8bb86121b01a19f96005b5cc24b6",
     "src/ai_first/render.py": "ed4eac74f07e795c050d57b26fcb3768df6286c2688278b7de3e4a01ce3148f1",

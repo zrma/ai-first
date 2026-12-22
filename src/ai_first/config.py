@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import re
 import tomllib
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, fields
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import Any, TypeVar
 
 from . import VERSION
 
@@ -84,25 +84,7 @@ def path_within(root: Path, relative: str, field: str) -> Path:
     return candidate
 
 
-def load_config(repo_root: Path) -> Config:
-    root = repo_root.resolve()
-    config_path = root / ".ai-first.toml"
-    try:
-        data = tomllib.loads(config_path.read_text(encoding="utf-8"))
-    except FileNotFoundError as error:
-        raise ConfigError("missing .ai-first.toml") from error
-    except tomllib.TOMLDecodeError as error:
-        raise ConfigError(f"invalid .ai-first.toml: {error}") from error
-
-    if data.get("schema_version") != 1:
-        raise ConfigError("schema_version must be 1")
-
-    framework_version = _string(data, "framework_version")
-    if framework_version != VERSION:
-        raise ConfigError(
-            f"framework_version must match the running framework ({VERSION})"
-        )
-
+def _source(data: dict[str, Any]) -> tuple[str, str | None]:
     source_kind = _string(data, "source_kind")
     if source_kind not in {"development", "commit", "release"}:
         raise ConfigError("source_kind must be development, commit or release")
@@ -132,7 +114,10 @@ def load_config(repo_root: Path) -> Config:
         raise ConfigError(
             "source_revision is only valid for commit or release source_kind"
         )
+    return source_kind, source_revision
 
+
+def _profiles(data: dict[str, Any]) -> tuple[str, ...]:
     raw_profiles = data.get("profiles")
     if (
         not isinstance(raw_profiles, list)
@@ -146,7 +131,10 @@ def load_config(repo_root: Path) -> Config:
         safe_relative(profile, "profiles")
         if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", profile):
             raise ConfigError("profiles must use lowercase kebab-case identifiers")
+    return tuple(raw_profiles)
 
+
+def _project(data: dict[str, Any]) -> Project:
     project_data = _table(data, "project")
     name = _string(project_data, "name")
     if "\n" in name or "\r" in name:
@@ -157,69 +145,59 @@ def load_config(repo_root: Path) -> Config:
     publication_class = _string(project_data, "publication_class")
     if publication_class not in {"public", "internal"}:
         raise ConfigError("project.publication_class must be public or internal")
+    return Project(name=name, objective=objective, publication_class=publication_class)
 
-    overlay_data = _table(data, "overlay")
-    overlay = OverlayPaths(
-        agents_first_read=safe_relative(
-            _string(overlay_data, "agents_first_read"),
-            "overlay.agents_first_read",
-        ),
-        agents_project=safe_relative(
-            _string(overlay_data, "agents_project"),
-            "overlay.agents_project",
-        ),
-        harness_project=safe_relative(
-            _string(overlay_data, "harness_project"),
-            "overlay.harness_project",
-        ),
-    )
 
-    output_data = _table(data, "output")
-    output = OutputPaths(
-        agents=safe_relative(_string(output_data, "agents"), "output.agents"),
-        harness=safe_relative(_string(output_data, "harness"), "output.harness"),
-        standalone_check=safe_relative(
-            _string(output_data, "standalone_check"),
-            "output.standalone_check",
-        ),
-        lock=safe_relative(_string(output_data, "lock"), "output.lock"),
-    )
-    output_values = {
-        output.agents,
-        output.harness,
-        output.standalone_check,
-        output.lock,
+_PathTable = TypeVar("_PathTable", OverlayPaths, OutputPaths, CheckPaths)
+
+
+def _path_table(data: dict[str, Any], section: str, schema: type[_PathTable]) -> _PathTable:
+    table = _table(data, section)
+    values = {
+        field.name: safe_relative(_string(table, field.name), f"{section}.{field.name}")
+        for field in fields(schema)
     }
-    if len(output_values) != 4:
+    return schema(**values)
+
+
+def _validate_outputs(overlay: OverlayPaths, output: OutputPaths) -> None:
+    paths = set(asdict(output).values())
+    if len(paths) != len(fields(output)):
         raise ConfigError("output paths must be distinct")
-    source_values = {
-        ".ai-first.toml",
-        overlay.agents_first_read,
-        overlay.agents_project,
-        overlay.harness_project,
-    }
-    if output_values & source_values:
+    if paths & {".ai-first.toml", *asdict(overlay).values()}:
         raise ConfigError("output paths must not overwrite configuration or overlays")
 
-    checks_data = _table(data, "checks")
-    checks = CheckPaths(
-        publication=safe_relative(
-            _string(checks_data, "publication"),
-            "checks.publication",
-        )
-    )
 
-    for field, relative in (
-        ("overlay.agents_first_read", overlay.agents_first_read),
-        ("overlay.agents_project", overlay.agents_project),
-        ("overlay.harness_project", overlay.harness_project),
-        ("output.agents", output.agents),
-        ("output.harness", output.harness),
-        ("output.standalone_check", output.standalone_check),
-        ("output.lock", output.lock),
-        ("checks.publication", checks.publication),
-    ):
-        path_within(root, relative, field)
+def load_config(repo_root: Path) -> Config:
+    root = repo_root.resolve()
+    config_path = root / ".ai-first.toml"
+    try:
+        data = tomllib.loads(config_path.read_text(encoding="utf-8"))
+    except FileNotFoundError as error:
+        raise ConfigError("missing .ai-first.toml") from error
+    except tomllib.TOMLDecodeError as error:
+        raise ConfigError(f"invalid .ai-first.toml: {error}") from error
+
+    if data.get("schema_version") != 1:
+        raise ConfigError("schema_version must be 1")
+
+    framework_version = _string(data, "framework_version")
+    if framework_version != VERSION:
+        raise ConfigError(
+            f"framework_version must match the running framework ({VERSION})"
+        )
+
+    source_kind, source_revision = _source(data)
+    profiles = _profiles(data)
+    project = _project(data)
+    overlay = _path_table(data, "overlay", OverlayPaths)
+    output = _path_table(data, "output", OutputPaths)
+    _validate_outputs(overlay, output)
+    checks = _path_table(data, "checks", CheckPaths)
+
+    for section, table in (("overlay", overlay), ("output", output), ("checks", checks)):
+        for key, relative in asdict(table).items():
+            path_within(root, relative, f"{section}.{key}")
 
     return Config(
         repo_root=root,
@@ -227,12 +205,8 @@ def load_config(repo_root: Path) -> Config:
         framework_version=framework_version,
         source_kind=source_kind,
         source_revision=source_revision,
-        profiles=tuple(raw_profiles),
-        project=Project(
-            name=name,
-            objective=objective,
-            publication_class=publication_class,
-        ),
+        profiles=profiles,
+        project=project,
         overlay=overlay,
         output=output,
         checks=checks,

@@ -5,11 +5,12 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from ai_first.config import ConfigError
+from ai_first.config import ConfigError, load_config
 from ai_first.render import DriftError, build, check_repository, render_repository
 
 
@@ -374,35 +375,42 @@ class PublicationCliTests(ConsumerTestCase):
 
 
 class PathSafetyTests(ConsumerTestCase):
-    def test_unsafe_output_path_is_rejected(self) -> None:
+    def test_each_path_must_stay_inside_repository(self) -> None:
+        temporary, root = self.copy_fixture()
+        self.addCleanup(temporary.cleanup)
+        config = root / ".ai-first.toml"
+        original = config.read_text(encoding="utf-8")
+        tables = tomllib.loads(original)
+        outside = Path(temporary.name) / "outside"
+        outside.mkdir()
+        (root / "linked").symlink_to(outside, target_is_directory=True)
+
+        for section in ("overlay", "output", "checks"):
+            for key, value in tables[section].items():
+                for path, reason in (
+                    ("../file", "must be a safe repository-relative path"),
+                    ("linked/file", "must stay inside the repository"),
+                ):
+                    with self.subTest(section=section, key=key, path=path):
+                        config.write_text(
+                            original.replace(f'"{value}"', f'"{path}"'),
+                            encoding="utf-8",
+                        )
+                        with self.assertRaises(ConfigError) as raised:
+                            load_config(root)
+                        self.assertEqual(str(raised.exception), f"{section}.{key} {reason}")
+
+    def test_duplicate_normalized_outputs_are_rejected(self) -> None:
         temporary, root = self.copy_fixture()
         self.addCleanup(temporary.cleanup)
         config = root / ".ai-first.toml"
         config.write_text(
-            config.read_text(encoding="utf-8").replace(
-                'agents = "AGENTS.md"',
-                'agents = "../AGENTS.md"',
-            ),
+            config.read_text(encoding="utf-8").replace('".ai-first.lock"', '"./AGENTS.md"'),
             encoding="utf-8",
         )
 
-        with self.assertRaises(ConfigError):
-            build(root, FRAMEWORK_ROOT)
-
-    def test_unsafe_publication_check_path_is_rejected(self) -> None:
-        temporary, root = self.copy_fixture()
-        self.addCleanup(temporary.cleanup)
-        config = root / ".ai-first.toml"
-        config.write_text(
-            config.read_text(encoding="utf-8").replace(
-                'publication = "scripts/check-publication-boundary.py"',
-                'publication = "../check-publication-boundary.py"',
-            ),
-            encoding="utf-8",
-        )
-
-        with self.assertRaisesRegex(ConfigError, "safe repository-relative path"):
-            build(root, FRAMEWORK_ROOT)
+        with self.assertRaisesRegex(ConfigError, "output paths must be distinct"):
+            load_config(root)
 
     def test_output_cannot_overwrite_overlay(self) -> None:
         temporary, root = self.copy_fixture()
