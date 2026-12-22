@@ -64,6 +64,26 @@ class RenderTests(ConsumerTestCase):
         with self.assertRaisesRegex(DriftError, "drifted AGENTS.md"):
             check_repository(root, FRAMEWORK_ROOT)
 
+    def test_check_and_render_handle_output_and_lock_together(self) -> None:
+        temporary, root = self.copy_fixture()
+        self.addCleanup(temporary.cleanup)
+        render_repository(root, FRAMEWORK_ROOT)
+        agents = root / "AGENTS.md"
+        lock = root / ".ai-first.lock"
+
+        for missing, drifted in ((agents, lock), (lock, agents)):
+            with self.subTest(missing=missing.name):
+                missing.unlink()
+                drifted.write_bytes(b"modified")
+                with self.assertRaises(DriftError) as error:
+                    check_repository(root, FRAMEWORK_ROOT)
+                self.assertCountEqual(
+                    str(error.exception).split("; "),
+                    [f"missing {missing.name}", f"drifted {drifted.name}"],
+                )
+                self.assertEqual(render_repository(root, FRAMEWORK_ROOT), [lock.name, agents.name])
+                check_repository(root, FRAMEWORK_ROOT)
+
     def test_overlay_drift_fails_until_rendered(self) -> None:
         temporary, root = self.copy_fixture()
         self.addCleanup(temporary.cleanup)

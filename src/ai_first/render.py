@@ -6,6 +6,7 @@ import os
 import re
 import subprocess
 import tempfile
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -37,6 +38,11 @@ class DriftError(RuntimeError):
 class Rendered:
     outputs: dict[str, bytes]
     lock: bytes
+
+    def files(self, lock_path: str) -> Iterator[tuple[str, bytes]]:
+        """일반 출력 뒤에 lock을 마지막으로 기록하고 같은 순서로 검사한다."""
+        yield from self.outputs.items()
+        yield lock_path, self.lock
 
 
 def _digest(data: bytes) -> str:
@@ -335,7 +341,10 @@ def _build_lock(
 
 
 def build(repo_root: Path, framework_root: Path) -> Rendered:
-    config = load_config(repo_root)
+    return _build(load_config(repo_root), framework_root)
+
+
+def _build(config: Config, framework_root: Path) -> Rendered:
     framework = framework_root.resolve()
     source_commit = _verify_framework_source(config, framework)
     framework_inputs: dict[str, bytes] = {}
@@ -376,7 +385,7 @@ def _atomic_write(path: Path, data: bytes) -> None:
 
 def render_repository(repo_root: Path, framework_root: Path) -> list[str]:
     config = load_config(repo_root)
-    rendered = build(repo_root, framework_root)
+    rendered = _build(config, framework_root)
     try:
         previous = json.loads((config.repo_root / config.output.lock).read_text())
         owned = previous.get("outputs", {})
@@ -390,26 +399,18 @@ def render_repository(repo_root: Path, framework_root: Path) -> list[str]:
             path = path_within(config.repo_root, relative, "optional capability output")
             if path.exists() and relative not in owned and path.read_bytes() != rendered.outputs[relative]:
                 raise ConfigError("optional capability output already exists outside framework ownership")
-        elif relative in owned and relative not in rendered.outputs:
+        elif relative in owned:
             path = path_within(config.repo_root, relative, "retired optional capability output")
             if path.exists():
                 if _digest(path.read_bytes()) != owned[relative]:
                     raise ConfigError("modified optional capability output must be preserved or restored before opting out")
                 retired.append(path)
     changed: list[str] = []
-    for relative, data in rendered.outputs.items():
+    for relative, data in rendered.files(config.output.lock):
         path = path_within(config.repo_root, relative, f"output {relative}")
         if not path.is_file() or path.read_bytes() != data:
             _atomic_write(path, data)
             changed.append(relative)
-    lock_path = path_within(
-        config.repo_root,
-        config.output.lock,
-        f"output {config.output.lock}",
-    )
-    if not lock_path.is_file() or lock_path.read_bytes() != rendered.lock:
-        _atomic_write(lock_path, rendered.lock)
-        changed.append(config.output.lock)
     for path in retired:
         path.unlink()
         changed.append(path.relative_to(config.repo_root).as_posix())
@@ -418,22 +419,13 @@ def render_repository(repo_root: Path, framework_root: Path) -> list[str]:
 
 def check_repository(repo_root: Path, framework_root: Path) -> None:
     config = load_config(repo_root)
-    rendered = build(repo_root, framework_root)
+    rendered = _build(config, framework_root)
     failures: list[str] = []
-    for relative, expected in rendered.outputs.items():
+    for relative, expected in rendered.files(config.output.lock):
         path = path_within(config.repo_root, relative, f"output {relative}")
         if not path.is_file():
             failures.append(f"missing {relative}")
         elif path.read_bytes() != expected:
             failures.append(f"drifted {relative}")
-    lock_path = path_within(
-        config.repo_root,
-        config.output.lock,
-        f"output {config.output.lock}",
-    )
-    if not lock_path.is_file():
-        failures.append(f"missing {config.output.lock}")
-    elif lock_path.read_bytes() != rendered.lock:
-        failures.append(f"drifted {config.output.lock}")
     if failures:
         raise DriftError("; ".join(failures))
