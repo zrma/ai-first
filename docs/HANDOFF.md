@@ -2,7 +2,7 @@
 
 ## 현재 단계
 
-현재 stable은 `v1.12.1`이다. 로컬 standalone 검사에서 빈 TODO 디렉터리도 감지한다.
+현재 stable은 `v1.12.2`이다. 참고 자료의 사용 범위와 결과물 검토 기준을 명시한다.
 소비 저장소는 검증한 signed source tag를 고정한다.
 로컬 시작·선형 통합·종료 흐름의 실행 계약은 `docs/VCS_CLOSEOUT.md`가 소유한다.
 이전 source/tag/release와 도입 이전 이력은 보존했다.
